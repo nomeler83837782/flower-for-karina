@@ -3,194 +3,305 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Тебе 🌹</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
+*{box-sizing:border-box;margin:0;padding:0}
 html,body{
  width:100%;height:100%;overflow:hidden;
- background:#030103;font-family:Georgia,serif;
+ background:#030103;
+ font-family:Georgia,serif;
 }
-canvas{position:fixed;inset:0;width:100%;height:100%}
+canvas{position:absolute;inset:0;width:100%;height:100%}
 #start{
- position:fixed;z-index:5;left:50%;top:50%;
+ position:absolute;z-index:2;left:50%;top:50%;
  transform:translate(-50%,-50%);
- padding:17px 42px;border:1px solid #e98bad;
- border-radius:40px;background:#160812;
- color:#ffd8e8;font-size:17px;letter-spacing:3px;
- box-shadow:0 0 25px #c52b7055;
+ padding:17px 38px;border-radius:40px;
+ border:1px solid #ed91b9;
+ background:#190b15;color:#ffe1ed;
+ font-size:16px;letter-spacing:3px;
+ box-shadow:0 0 25px #e75b9b44;
 }
 #hint{
- position:fixed;bottom:35px;width:100%;
- text-align:center;color:#d99ab8;
- font-size:13px;letter-spacing:2px;
+ position:absolute;bottom:32px;width:100%;
+ text-align:center;color:#dba2bc;
+ font-size:12px;letter-spacing:2px;
  opacity:0;transition:opacity 1s;
 }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="screen"></canvas>
 <button id="start">ОТКРЫТЬ 🌹</button>
 <div id="hint">КОСНИСЬ, ЧТОБЫ ПОВТОРИТЬ</div>
+
 <script>
 const tg=window.Telegram?.WebApp;
-if(tg){tg.ready();tg.expand()}
+if(tg){tg.ready();tg.expand();}
 
-const canvas=document.getElementById("c");
-const ctx=canvas.getContext("2d");
+const canvas=document.getElementById("screen");
+const ctx=canvas.getContext("2d",{alpha:false});
+
+const flower=document.createElement("canvas");
+const fctx=flower.getContext("2d");
+
 const mask=document.createElement("canvas");
 const mctx=mask.getContext("2d");
 
-let W,H,cx,cy,scale,particles=[];
-let running=false,started=false;
-let phase="idle",phaseTime=0,last=0;
+const dust=document.createElement("canvas");
+const dctx=dust.getContext("2d");
+
+let W,H,cx,cy,R,D;
+let phase="idle",startTime=0;
+let dustParticles=[];
+let animationStarted=false;
+let lastFrame=0;
 
 function resize(){
- W=canvas.width=innerWidth*devicePixelRatio;
- H=canvas.height=innerHeight*devicePixelRatio;
+ D=Math.min(devicePixelRatio||1,1.25);
+ W=Math.floor(innerWidth*D);
+ H=Math.floor(innerHeight*D);
+
+ for(const c of [canvas,flower,mask,dust]){
+  c.width=W;c.height=H;
+ }
  canvas.style.width=innerWidth+"px";
  canvas.style.height=innerHeight+"px";
- cx=W/2;cy=H/2;
- scale=Math.min(W,H)*.39;
- createRose();
+
+ cx=W/2;
+ cy=H/2;
+ R=Math.min(W,H)*.39;
+
+ buildRose();
 }
-function petal(x,y,rx,ry,angle){
+
+function drawPetal(x,y,length,width,angle){
  mctx.save();
  mctx.translate(x,y);
  mctx.rotate(angle);
+
  mctx.beginPath();
- mctx.ellipse(0,-ry*.42,rx,ry,0,0,Math.PI*2);
+ mctx.moveTo(0,0);
+ mctx.bezierCurveTo(
+  -width*.9,-length*.28,
+  -width*.85,-length*.82,
+  0,-length
+ );
+ mctx.bezierCurveTo(
+  width*.85,-length*.82,
+  width*.9,-length*.28,
+  0,0
+ );
  mctx.fillStyle="#fff";
  mctx.fill();
  mctx.restore();
 }
-function createRose(){
- mask.width=W;mask.height=H;
+
+function buildRose(){
  mctx.clearRect(0,0,W,H);
 
- // Внешние лепестки
+ // Наружные раскрытые лепестки
  for(let i=0;i<13;i++){
-  let a=i*Math.PI*2/13;
-  petal(cx+Math.cos(a)*scale*.31,
-        cy+Math.sin(a)*scale*.31,
-        scale*.23,scale*.46,a);
+  const a=i*Math.PI*2/13;
+  drawPetal(
+   cx+Math.cos(a)*R*.35,
+   cy+Math.sin(a)*R*.35,
+   R*.70,R*.37,a
+  );
  }
 
- // Средние лепестки
+ // Второй слой лепестков
  for(let i=0;i<11;i++){
-  let a=i*Math.PI*2/11+.22;
-  petal(cx+Math.cos(a)*scale*.17,
-        cy+Math.sin(a)*scale*.17,
-        scale*.19,scale*.36,a);
+  const a=i*Math.PI*2/11+.22;
+  drawPetal(
+   cx+Math.cos(a)*R*.19,
+   cy+Math.sin(a)*R*.19,
+   R*.57,R*.32,a
+  );
  }
 
  // Внутренние лепестки
  for(let i=0;i<9;i++){
-  let a=i*Math.PI*2/9;
-  petal(cx+Math.cos(a)*scale*.09,
-        cy+Math.sin(a)*scale*.09,
-        scale*.15,scale*.28,a);
+  const a=i*Math.PI*2/9;
+  drawPetal(
+   cx+Math.cos(a)*R*.09,
+   cy+Math.sin(a)*R*.09,
+   R*.43,R*.25,a
+  );
  }
 
+ // Центральная часть
  mctx.beginPath();
- mctx.arc(cx,cy,scale*.22,0,Math.PI*2);
+ mctx.arc(cx,cy,R*.20,0,Math.PI*2);
  mctx.fillStyle="#fff";
  mctx.fill();
+}
 
- const data=mctx.getImageData(0,0,W,H).data;
- particles=[];
- const step=Math.max(5,Math.floor(scale/65));
- const points=[];
+function makeText(time,opacity=1){
+ fctx.clearRect(0,0,W,H);
+ fctx.save();
+ fctx.globalAlpha=opacity;
+
+ // Текст рисуется только внутри силуэта розы
+ fctx.drawImage(mask,0,0);
+ fctx.globalCompositeOperation="source-in";
+
+ const lineGap=Math.max(9,R*.032);
+ const fontSize=Math.max(7,R*.026);
+
+ fctx.font=`${fontSize}px Georgia`;
+ fctx.textBaseline="middle";
+
+ for(let y=cy-R*.94;y<cy+R*.94;y+=lineGap){
+  const row=Math.floor((y-cy)/lineGap);
+  const wave=Math.sin(time*.0008+row*.16)*4*D;
+  const drift=time*.012+row*13;
+
+  let x=cx-R*1.25;
+  let index=0;
+
+  while(x<cx+R*1.25){
+   const yy=y+Math.sin(x*.018+time*.001+row*.3)*2.5*D;
+   const shade=(Math.sin(index*.3+row*.4)+1)/2;
+
+   if(shade>.5){
+    fctx.fillStyle="#ffe1ed";
+   }else{
+    fctx.fillStyle="#ee78a8";
+   }
+
+   fctx.fillText("тебе",x+wave-drift%80,yy);
+   x+=fontSize*2.15;
+   index++;
+  }
+ }
+
+ fctx.restore();
+}
+
+function makeDust(){
+ dustParticles=[];
+ dctx.clearRect(0,0,W,H);
+ dctx.drawImage(flower,0,0);
+
+ const data=dctx.getImageData(0,0,W,H).data;
+ const step=5;
 
  for(let y=0;y<H;y+=step){
   for(let x=0;x<W;x+=step){
-   if(data[(y*W+x)*4+3]>100)points.push({x,y});
+   if(data[(y*W+x)*4+3]>100){
+    if(Math.random()>.48)continue;
+    const a=Math.atan2(y-cy,x-cx);
+    dustParticles.push({
+     x,y,
+     vx:Math.cos(a)*(1+Math.random()*2),
+     vy:Math.sin(a)*(1+Math.random()*2)-1,
+     size:1+Math.random()*2.2,
+     alpha:1,
+     color:Math.random()>.5?"#ffd3e5":"#f477ad"
+    });
+   }
   }
  }
- const jump=Math.max(1,Math.floor(points.length/2600));
- for(let i=0;i<points.length;i+=jump){
-  let p=points[i];
-  particles.push({
-   x:Math.random()*W,y:Math.random()*H,
-   tx:p.x,ty:p.y,vx:0,vy:0,
-   size:(6+Math.random()*3)*devicePixelRatio,
-   hue:Math.random(),seed:Math.random()*10
-  });
- }
 }
-function start(){
- if(running)return;
- running=true;started=true;
- phase="gather";phaseTime=performance.now();
+
+function openFlower(){
+ if(animationStarted)return;
+
+ animationStarted=true;
+ phase="appear";
+ startTime=performance.now();
+
  document.getElementById("start").style.display="none";
  document.getElementById("hint").style.opacity=0;
- particles.forEach(p=>{
-  p.x=Math.random()*W;p.y=Math.random()*H;
-  p.vx=0;p.vy=0;
- });
 }
-function draw(now){
- requestAnimationFrame(draw);
- if(!running)return;
- const dt=Math.min((now-last)/16.67,2)||1;
- last=now;
- const elapsed=(now-phaseTime)/1000;
 
- if(phase==="gather"&&elapsed>3.2){
-  phase="hold";phaseTime=now;
- }
- if(phase==="hold"&&elapsed>7){
-  phase="dust";phaseTime=now;
- }
- if(phase==="dust"&&elapsed>5.5){
-  phase="done";running=false;
-  document.getElementById("hint").style.opacity=1;
- }
+function repeat(){
+ animationStarted=false;
+ dustParticles=[];
+ phase="idle";
+ ctx.fillStyle="#030103";
+ ctx.fillRect(0,0,W,H);
+ document.getElementById("start").style.display="block";
+ document.getElementById("hint").style.opacity=1;
+}
 
- ctx.fillStyle="rgba(3,1,3,.28)";
+function frame(now){
+ requestAnimationFrame(frame);
+
+ if(!animationStarted)return;
+
+ if(now-lastFrame<25)return;
+ lastFrame=now;
+
+ const elapsed=(now-startTime)/1000;
+
+ ctx.fillStyle="rgba(3,1,3,.25)";
  ctx.fillRect(0,0,W,H);
 
- for(const p of particles){
-  let dx=p.tx-p.x,dy=p.ty-p.y;
-  if(phase==="gather"){
-   p.vx+=dx*.012;p.vy+=dy*.012;
-  }else if(phase==="hold"){
-   p.vx+=dx*.018;p.vy+=dy*.018;
-   p.vx+=Math.sin(now*.001+p.seed)*.10;
-   p.vy+=Math.cos(now*.0012+p.seed)*.10;
-  }else if(phase==="dust"){
-   let a=Math.atan2(p.ty-cy,p.tx-cx);
-   p.vx+=Math.cos(a)*1.5*dt;
-   p.vy+=Math.sin(a)*1.5*dt-.3;
-   p.vx*=.995;p.vy*=.995;
+ if(phase==="appear"){
+  const progress=Math.min(elapsed/2.5,1);
+  makeText(now,progress);
+
+  ctx.globalAlpha=progress;
+  ctx.drawImage(flower,0,0);
+  ctx.globalAlpha=1;
+
+  if(progress>=1){
+   phase="hold";
+   startTime=now;
   }
-  p.x+=p.vx*dt;p.y+=p.vy*dt;
-  const alpha=phase==="dust"?Math.max(0,1-elapsed/5.5):1;
-  if(alpha<=0)continue;
-  const shimmer=.65+.35*Math.sin(now*.003+p.seed);
-  const color=p.hue>.78?"255,220,239":
-   p.hue>.45?"255,125,183":"238,65,139";
-  ctx.save();
-  ctx.globalAlpha=alpha*shimmer;
-  ctx.fillStyle=`rgba(${color},1)`;
-  ctx.shadowColor="#ff5ca8";
-  ctx.shadowBlur=phase==="dust"?9:5;
-  ctx.font=`${p.size}px Georgia`;
-  ctx.textAlign="center";
-  ctx.fillText("тебе",p.x,p.y);
-  ctx.restore();
+ }
+
+ else if(phase==="hold"){
+  makeText(now,1);
+
+  ctx.drawImage(flower,0,0);
+
+  if(elapsed>8){
+   makeDust();
+   phase="dust";
+   startTime=now;
+  }
+ }
+
+ else if(phase==="dust"){
+  const fade=Math.max(0,1-elapsed/5);
+
+  for(const p of dustParticles){
+   p.x+=p.vx;
+   p.y+=p.vy;
+   p.vx+=.018;
+   p.vy-=.008;
+   p.alpha*=.994;
+
+   ctx.globalAlpha=p.alpha*fade;
+   ctx.fillStyle=p.color;
+   ctx.fillRect(p.x,p.y,p.size,p.size);
+  }
+  ctx.globalAlpha=1;
+
+  if(elapsed>5){
+   phase="done";
+   animationStarted=false;
+   document.getElementById("hint").style.opacity=1;
+  }
  }
 }
+
+document.getElementById("start").onclick=openFlower;
+
 canvas.addEventListener("click",()=>{
- if(phase==="done"||!started)start();
+ if(phase==="done")repeat();
 });
-document.getElementById("start").addEventListener("click",start);
+
 addEventListener("resize",resize);
+
 resize();
 ctx.fillStyle="#030103";
 ctx.fillRect(0,0,W,H);
-requestAnimationFrame(draw);
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
