@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -13,6 +14,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
 #stage{position:relative;flex:1;width:100%;min-height:0}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #glow{filter:blur(6px);opacity:.9}
+#open{
+position:absolute;top:50%;left:50%;
+transform:translate(-50%,-50%);
+z-index:10;padding:17px 38px;
+border:1px solid #e85b9d;border-radius:12px;
+background:#170813;color:white;
+font-size:16px;font-weight:bold;
+letter-spacing:2px;
+box-shadow:0 0 25px #e85b9d55;
+}
+#open:active{transform:translate(-50%,-50%) scale(.96)}
 #win{flex:none;width:100%;max-width:440px;height:158px;background:#0e0f14;border:1px solid #1d1f27;border-radius:12px;overflow:hidden;font:10px/15px monospace;color:#c9cbd6}
 #bar{padding:7px 10px;color:#666;border-bottom:1px solid #1d1f27}
 #bar b{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
@@ -23,7 +35,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
 <body>
 <div id="app">
   <div id="title"></div>
-  <div id="stage"><canvas id="glow"></canvas><canvas id="rose"></canvas></div>
+  <div id="stage">
+    <canvas id="glow"></canvas>
+    <canvas id="rose"></canvas>
+    <button id="open">ОТКРЫТЬ 🌹</button>
+  </div>
   <div id="win">
     <div id="bar"><b style="background:#ff5f57"></b><b style="background:#febc2e"></b><b style="background:#28c840"></b> bloom.py — main()<span style="float:right">×</span></div>
     <div id="view"><pre id="code"></pre></div>
@@ -45,7 +61,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
   const GREEN = ['#06180a','#0a2812','#10391a','#174d23','#20622d','#2e7b3b','#4a9a55','#7cc084'];
   const GOLD = ['#5a3000','#7a4500','#9c6200','#c08400','#e0a81c','#f5c945','#ffe27d','#fff3c0'];
 
-  // Куст: x, y, размер, высота, задержка, поворот
   const at = (r, deg) => [Math.cos(deg * Math.PI / 180) * r, Math.sin(deg * Math.PI / 180) * r];
   const BLOOMS = [[0, 0, 72, 40, 0, 0]];
   [-90, -18, 54, 126, 198].forEach((d, i) =>
@@ -59,7 +74,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
   const noise = Array.from({ length: N }, () => Math.random());
   let cos = 1, sin = 0;
 
-  // Точка на экране (вид строго сверху)
   function put(x, y, z, shade, pal) {
     const k = 700 / (700 - z);
     const i = ((W / 2 + (x * cos - y * sin) * k) / CELL) | 0;
@@ -86,14 +100,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
     }
   }
 
-  // Слои лепестков: сколько, длина, наклон
   const LAYERS = [[3,.30,.25],[4,.46,.45],[5,.64,.65],[5,.82,.9],[6,1,1.15]];
 
   function bloom([bx, by, R, bz, delay, turn, bud], t) {
     if (t < delay) return;
     const open = ease((t - 0.7 - delay) / 3.8) * (bud ? 0.3 : 1);
     const grow = 0.2 + 0.8 * ease((t - delay) / 2);
-    if (bud) // чашелистики
+    if (bud)
       for (let s = 0; s < 5; s++)
         for (let u = 0; u < 1; u += 0.04)
           for (let v = -1; v <= 1; v += 0.2) {
@@ -106,11 +119,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
         const phi = p / count * 6.2832 + layer * 0.95 + turn * 1.3;
         const L = R * len * grow * (bud ? 0.85 : 1);
         const tilt = 0.3 + (lean - 0.3) * open;
-        // свет падает сверху слева: часть лепестков почти белая
         const light = Math.max(0, Math.cos(phi + 2.3));
         for (let u = 0.08; u <= 1; u += 0.075)
           for (let v = -1; v <= 1.001; v += 0.11) {
-            const tip = u * (1 - 0.2 * v * v * u);      // круглый кончик
+            const tip = u * (1 - 0.2 * v * v * u);
             const r = L * tip * (0.45 + 0.65 * Math.sin(tilt));
             const side = v * L * (bud ? 0.5 : 0.62) * Math.sin(u * 2.35) ** 0.65;
             const z = bz + (5 - layer) * R * 0.13 + L * u * u * 0.35 * Math.cos(tilt) + v * v * 3;
@@ -124,14 +136,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
           }
       }
     });
-    if (!bud && open > 0.4) // жёлтая серединка
+    if (!bud && open > 0.4)
       for (let i = 0; i < 14; i++) {
         const r = Math.sqrt(i / 14) * R * 0.1, a = i * 2.4;
         put(bx + Math.cos(a) * r, by + Math.sin(a) * r, bz + R, 0.4 + noise[i] * 0.6, GOLD);
       }
   }
 
-  // Окно с бегущим кодом
   const PY = `import math, random
 
 WORD = "для тебя "
@@ -176,6 +187,7 @@ def main():
     screen = Screen(title="для тебя:")
     while screen.open:
         render(screen, screen.time % 14)`.split('\n');
+
   const paint = s => s.replace(/("[^"]*")|\b(import|def|for|in|if|while|return)\b|\b(\d+(?:\.\d+)?)\b|\b([a-z]+)(?=\()/g,
     (m, str, kw, num) => `<span class="${str ? 's' : kw ? 'k' : num ? 'n' : 'f'}">${m}</span>`);
   $('code').innerHTML = PY.map((l, i) => `<div><i>${i + 1}</i>${paint(l)}</div>`).join('');
@@ -191,9 +203,18 @@ def main():
 
   const LOOP = 14, DIE = 10;
   let start = null, last = 0;
+  let started = false;
+
+  $('open').addEventListener('click', () => {
+    if (started) return;
+    started = true;
+    $('open').style.display = 'none';
+    start = null;
+  });
 
   function frame(now) {
     requestAnimationFrame(frame);
+    if (!started) return;
     if (now - last < 32) return;
     last = now;
     start ??= now;
@@ -215,7 +236,6 @@ def main():
       if (!color[n]) continue;
       const i = n % cols, j = (n / cols) | 0, q = noise[n];
       let x = i * CELL, y = j * CELL, alpha = 1;
-      // рассыпание справа налево
       const p = Math.max(0, die * 2.3 - (1 - i / cols) * 0.8 - q * 0.1);
       if (p > 0) {
         x += p * p * (50 + 180 * q);
@@ -227,7 +247,7 @@ def main():
       g.fillText(WORD[(i + j * 3) % WORD.length], x, y);
     }
     g.globalAlpha = 1;
-    gg.clearRect(0, 0, gl.width, gl.height);
+    gg.clearRect(0, 0, W, H);
     gg.drawImage(cv, 0, 0);
   }
 
