@@ -9,18 +9,15 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial,sans-serif}
 #app{height:100%;height:100dvh;display:flex;flex-direction:column;align-items:center;padding:10px 10px 14px}
-#title{color:#aaa;font-size:17px;height:28px;flex:none}
+#title{color:#aaa;font-size:16px;height:60px;padding-top:12px;flex:none}
 #stage{position:relative;flex:1;width:100%;min-height:0}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-#glow{filter:blur(7px);opacity:.75}
+#glow{filter:blur(6px);opacity:.9}
 #win{flex:none;width:100%;max-width:440px;height:158px;background:#0e0f14;border:1px solid #1d1f27;border-radius:12px;overflow:hidden;font:10px/15px monospace;color:#c9cbd6}
 #bar{padding:7px 10px;color:#666;border-bottom:1px solid #1d1f27}
 #bar b{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
-#code{margin:0;padding:6px 0;white-space:pre;overflow:hidden}
-#code div{padding:0 10px}#code i{font-style:normal;color:#555;display:inline-block;width:22px}
-#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000;z-index:5;transition:opacity 1s}
-#intro.hide{opacity:0;pointer-events:none}
-#open{color:#fff;background:linear-gradient(135deg,#480027,#a90060);border:1px solid #c66a98;padding:18px 40px;border-radius:50px;font-size:17px}
+#view{height:126px;overflow:hidden}#code{margin:0;padding:6px 0;white-space:pre;font:inherit}
+#code div{padding:0 10px;height:15px}#code div.on{background:#1a1d29}.k{color:#ff7ab2}.s{color:#a8e08f}.n{color:#f0b86e}.f{color:#7ab7ff}#code i{font-style:normal;color:#555;display:inline-block;width:22px}
 </style>
 </head>
 <body>
@@ -28,11 +25,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
   <div id="title"></div>
   <div id="stage"><canvas id="glow"></canvas><canvas id="rose"></canvas></div>
   <div id="win">
-    <div id="bar"><b style="background:#ff5f57"></b><b style="background:#febc2e"></b><b style="background:#28c840"></b> bloom.js — main()</div>
-    <pre id="code"></pre>
+    <div id="bar"><b style="background:#ff5f57"></b><b style="background:#febc2e"></b><b style="background:#28c840"></b> bloom.py — main()<span style="float:right">×</span></div>
+    <div id="view"><pre id="code"></pre></div>
   </div>
 </div>
-<div id="intro"><button id="open">ОТКРЫТЬ 🌹</button></div>
 
 <script>
 (() => {
@@ -40,7 +36,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
   if (tg) { tg.ready(); tg.expand(); }
   const $ = id => document.getElementById(id);
   const cv = $('rose'), gl = $('glow'), g = cv.getContext('2d'), gg = gl.getContext('2d');
-  const W = 420, H = 440, CELL = 3.5, DPR = Math.min(devicePixelRatio || 1, 2);
+  const W = 420, H = 440, CELL = 3.4, DPR = Math.min(devicePixelRatio || 1, 2);
   cv.width = gl.width = W * DPR; cv.height = gl.height = H * DPR;
   g.scale(DPR, DPR);
   const WORD = 'для тебя ', TITLE = 'для тебя:';
@@ -51,9 +47,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
 
   // Куст: x, y, размер, высота, задержка, поворот
   const at = (r, deg) => [Math.cos(deg * Math.PI / 180) * r, Math.sin(deg * Math.PI / 180) * r];
-  const BLOOMS = [[0, 0, 76, 40, 0, 0]];
+  const BLOOMS = [[0, 0, 72, 40, 0, 0]];
   [-90, -18, 54, 126, 198].forEach((d, i) =>
-    BLOOMS.push([...at(128, d), 60 - (i % 2) * 5, 15, 0.3 + i * 0.25, i + 1]));
+    BLOOMS.push([...at(134, d), 55 - (i % 2) * 4, 15, 0.3 + i * 0.25, i + 1]));
   const BUDS = [-54, 90, 162].map((d, i) => [...at(166, d), 27, 5, 1.6 + i * 0.3, i, true]);
   const LEAVES = [-126, -54, 18, 90, 162, 234];
 
@@ -72,7 +68,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
     const n = j * cols + i;
     if (z <= depth[n]) return;
     depth[n] = z;
-    color[n] = pal[Math.max(0, Math.min(7, (shade * 8) | 0))];
+    color[n] = pal ? pal[Math.max(0, Math.min(7, (shade * 8) | 0))] : null;
   }
 
   function leaves(t) {
@@ -118,12 +114,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
             const r = L * tip * (0.45 + 0.65 * Math.sin(tilt));
             const side = v * L * (bud ? 0.5 : 0.62) * Math.sin(u * 2.35) ** 0.65;
             const z = bz + (5 - layer) * R * 0.13 + L * u * u * 0.35 * Math.cos(tilt) + v * v * 3;
-            const rim = u > 0.86 || (Math.abs(v) > 0.86 && u > 0.35);
+            const rim = u > 0.86 || (Math.abs(v) > 0.7 && u > 0.75);
             const edge = u > 0.72 && !rim ? 0.1 : 0;
             const shade = rim ? 0.62 + light * 0.4
-              : 0.08 + u * 0.38 + light * 0.34 * u + edge - v * v * 0.12 + (layer % 2) * 0.05;
+              : 0.08 + u * 0.38 + light * 0.5 * u + edge - v * v * 0.12 + (layer % 2) * 0.05;
             put(bx + Math.cos(phi) * r - Math.sin(phi) * side,
-                by + Math.sin(phi) * r + Math.cos(phi) * side, z, shade, PINK);
+                by + Math.sin(phi) * r + Math.cos(phi) * side, z, shade,
+                Math.abs(v) > 0.82 && u > 0.2 && u < 0.92 ? null : PINK);
           }
       }
     });
@@ -135,18 +132,64 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
   }
 
   // Окно с бегущим кодом
-  const LINES = [bloom, put, leaves].join('\n').split('\n').filter(s => s.trim());
+  const PY = `import math, random
+
+WORD = "для тебя "
+BUSH = [(0, 0, 76), (-90, 128, 60), (-18, 128, 55)]
+LAYERS = [(3, .30), (4, .46), (5, .64), (5, .82), (6, 1.0)]
+
+def petal(layer, i, u, v, bloom):
+    k, length = LAYERS[layer]
+    phi = 2 * math.pi * i / k + layer * 0.95
+    tilt = mix(0.3, 0.3 + layer * 0.21, ease(bloom))
+    a = tilt + curl(layer, bloom) * u * u
+    width = length * math.sin(math.pi * u) ** 0.75
+    return rotate(phi, along(u * length, a), v * width)
+
+def shade(normal, light=(-0.45, -0.70, 0.55)):
+    diffuse = max(0.0, dot(normal, light))
+    rim = (1 - abs(normal.y)) ** 2 * 0.35
+    return 0.10 + 0.78 * diffuse + rim
+
+def render(screen, t):
+    bloom = ease((t - 0.7) / 4.3)
+    zbuf = [[math.inf] * screen.cols for _ in range(screen.rows)]
+    for layer, (k, _) in enumerate(LAYERS):
+        for i in range(k):
+            for u, v in grid(16, 13):
+                p, n = petal(layer, i, u, v, bloom)
+                x, y, depth = project(p, yaw=t * 0.07)
+                if depth < zbuf[y][x]:
+                    zbuf[y][x] = depth
+                    ch = WORD[(x + y * 3) % len(WORD)]
+                    screen.put(x, y, ch, pink(shade(n)))
+    screen.glow(radius=5, strength=0.55)
+
+def dissolve(screen, t):
+    for p in screen.particles():
+        p.vx += 60 * dt
+        p.x += p.vx * dt
+        p.y += math.sin(t * 3 + p.phase) * 18 * dt
+        p.fade(1.7)
+
+def main():
+    screen = Screen(title="для тебя:")
+    while screen.open:
+        render(screen, screen.time % 14)`.split('\n');
+  const paint = s => s.replace(/("[^"]*")|\b(import|def|for|in|if|while|return)\b|\b(\d+(?:\.\d+)?)\b|\b([a-z]+)(?=\()/g,
+    (m, str, kw, num) => `<span class="${str ? 's' : kw ? 'k' : num ? 'n' : 'f'}">${m}</span>`);
+  $('code').innerHTML = PY.map((l, i) => `<div><i>${i + 1}</i>${paint(l)}</div>`).join('');
+  const rowsEl = $('code').children;
+  let on = null;
   function showCode(t) {
-    const first = Math.floor(t * 2.2);
-    $('code').innerHTML = Array.from({ length: 8 }, (_, k) => {
-      const n = (first + k) % LINES.length;
-      const s = LINES[n].replace(/&/g, '&amp;').replace(/</g, '&lt;')
-        .replace(/\b(const|let|for|if|function|return)\b/g, '<span style="color:#c792ea">$1</span>');
-      return `<div style="${k === 3 ? 'background:#1a1d29' : ''}"><i>${n + 1}</i>${s}</div>`;
-    }).join('');
+    const pos = Math.min(t * 3.4, PY.length - 8);
+    $('view').scrollTop = pos * 15;
+    on?.classList.remove('on');
+    on = rowsEl[Math.min(PY.length - 1, (pos + 2) | 0)];
+    on.classList.add('on');
   }
 
-  const LOOP = 14, DIE = 10.5;
+  const LOOP = 14, DIE = 10;
   let start = null, last = 0;
 
   function frame(now) {
@@ -155,14 +198,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
     last = now;
     start ??= now;
     const t = ((now - start) / 1000) % LOOP;
-    $('title').textContent = TITLE.slice(0, (t * 7) | 0) + (t % 1 < 0.5 ? '|' : '\u00a0');
+    $('title').textContent = TITLE.slice(0, (now - start) / 140 | 0) + (t % 1 < 0.5 ? '|' : '\u00a0');
     showCode(t);
 
     depth.fill(-1e9); color.fill(null);
     const yaw = t * 0.07 - 0.35;
     cos = Math.cos(yaw); sin = Math.sin(yaw);
     leaves(t);
-    [...BLOOMS, ...BUDS].forEach(b => bloom(b, t));
+    [...BLOOMS, ...BUDS].forEach(b => bloom(b, t - 0.4));
 
     g.clearRect(0, 0, W, H);
     g.font = 'bold 5.6px monospace';
@@ -173,7 +216,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
       const i = n % cols, j = (n / cols) | 0, q = noise[n];
       let x = i * CELL, y = j * CELL, alpha = 1;
       // рассыпание справа налево
-      const p = Math.max(0, die * 1.9 - (1 - i / cols) * 0.8 - q * 0.1);
+      const p = Math.max(0, die * 2.3 - (1 - i / cols) * 0.8 - q * 0.1);
       if (p > 0) {
         x += p * p * (50 + 180 * q);
         y += p * p * (0.4 - q) * 130 + Math.sin(t * 3 + q * 9) * 8 * p;
@@ -188,10 +231,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial
     gg.drawImage(cv, 0, 0);
   }
 
-  $('open').addEventListener('click', () => {
-    $('intro').classList.add('hide');
-    requestAnimationFrame(frame);
-  }, { once: true });
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>
